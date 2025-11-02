@@ -1,0 +1,6 @@
+kafka-python
+biopython
+numpy
+tqdm
+py3dmol
+torch   # pin a CPU or GPU version depending on your image

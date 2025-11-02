@@ -1,0 +1,94 @@
+version: "3.8"
+services:
+  namenode:
+    image: bde2020/hadoop-namenode:2.0.0-hadoop3.2.1-java8
+    container_name: namenode
+    environment:
+      - CLUSTER_NAME=quickstart
+      - CORE_CONF_fs_defaultFS=hdfs://namenode:9000
+    ports:
+      - "9870:9870"    # HDFS web UI
+    volumes:
+      - hdfs_namenode:/hadoop/dfs/name
+    networks:
+      - qstruct_net
+
+  datanode:
+    image: bde2020/hadoop-datanode:2.0.0-hadoop3.2.1-java8
+    container_name: datanode
+    environment:
+      - CORE_CONF_fs_defaultFS=hdfs://namenode:9000
+      - CLUSTER_NAME=quickstart
+    depends_on:
+      - namenode
+    ports:
+      - "9864:9864"
+    volumes:
+      - hdfs_datanode:/hadoop/dfs/data
+    networks:
+      - qstruct_net
+
+  spark-master:
+    image: bde2020/spark-master:3.1.1-hadoop3.2
+    container_name: spark-master
+    ports:
+      - "8080:8080"
+    networks:
+      - qstruct_net
+
+  spark-worker:
+    image: bde2020/spark-worker:3.1.1-hadoop3.2
+    container_name: spark-worker
+    depends_on:
+      - spark-master
+      - namenode
+    environment:
+      - SPARK_MASTER=spark://spark-master:7077
+    networks:
+      - qstruct_net
+
+  zookeeper:
+    image: bitnami/zookeeper:3
+    container_name: zookeeper
+    environment:
+      - ALLOW_ANONYMOUS_LOGIN=yes
+    networks:
+      - qstruct_net
+
+  kafka:
+    image: bitnami/kafka:latest
+    container_name: kafka
+    environment:
+      - KAFKA_BROKER_ID=1
+      - KAFKA_ZOOKEEPER_CONNECT=zookeeper:2181
+      - KAFKA_LISTENERS=PLAINTEXT://:9092
+      - KAFKA_ADVERTISED_LISTENERS=PLAINTEXT://kafka:9092
+      - ALLOW_PLAINTEXT_LISTENER=yes
+    ports:
+      - "9092:9092"
+    depends_on:
+      - zookeeper
+    networks:
+      - qstruct_net
+
+  nufold_worker:
+    build:
+      context: ./nufold_worker
+      dockerfile: Dockerfile
+    container_name: nufold_worker
+    depends_on:
+      - kafka
+      - namenode
+    environment:
+      - HDFS_NAMENODE_URI=hdfs://namenode:9000
+      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+    networks:
+      - qstruct_net
+
+volumes:
+  hdfs_namenode:
+  hdfs_datanode:
+
+networks:
+  qstruct_net:
+    driver: bridge
